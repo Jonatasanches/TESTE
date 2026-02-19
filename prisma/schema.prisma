@@ -1,0 +1,152 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  TECNICO
+  ANALISTA
+  VISUALIZADOR
+}
+
+enum CategoriaItem {
+  REAGENTE
+  VIDRARIA
+  EPI
+  INSUMO
+  EQUIPAMENTO
+}
+
+enum TipoMovimentacao {
+  ENTRADA
+  SAIDA
+  AJUSTE
+}
+
+model User {
+  id             String          @id @default(cuid())
+  name           String?
+  email          String?         @unique
+  emailVerified  DateTime?
+  image          String?
+  role           Role            @default(VISUALIZADOR)
+  laboratorioId  String?
+  laboratorio    Laboratorio?    @relation(fields: [laboratorioId], references: [id])
+  accounts       Account[]
+  sessions       Session[]
+  movimentacoes  Movimentacao[]
+  auditorias     LogAuditoria[]
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String?
+  access_token      String?
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String?
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+model Laboratorio {
+  id             String             @id @default(cuid())
+  nome           String
+  localizacao    String
+  responsavel    String
+  usuarios       User[]
+  localizacoes   LocalizacaoFisica[]
+  itens          Item[]
+  createdAt      DateTime           @default(now())
+}
+
+model LocalizacaoFisica {
+  id            String        @id @default(cuid())
+  laboratorioId String
+  laboratorio   Laboratorio   @relation(fields: [laboratorioId], references: [id])
+  sala          String
+  prateleira    String
+  coluna        String
+  posicao       String
+  itens         Item[]
+
+  @@index([laboratorioId, sala, prateleira])
+}
+
+model Item {
+  id              String           @id @default(cuid())
+  nome            String
+  categoria       CategoriaItem
+  descricao       String?
+  lote            String?
+  validade        DateTime?
+  quantidadeAtual Int
+  estoqueMinimo   Int
+  laboratorioId   String
+  laboratorio     Laboratorio      @relation(fields: [laboratorioId], references: [id])
+  localizacaoId   String
+  localizacao     LocalizacaoFisica @relation(fields: [localizacaoId], references: [id])
+  qrCode          String
+  movimentacoes   Movimentacao[]
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+
+  @@index([laboratorioId, categoria])
+}
+
+model Movimentacao {
+  id            String           @id @default(cuid())
+  itemId        String
+  item          Item             @relation(fields: [itemId], references: [id])
+  usuarioId     String
+  usuario       User             @relation(fields: [usuarioId], references: [id])
+  tipo          TipoMovimentacao
+  quantidade    Int
+  justificativa String?
+  createdAt     DateTime         @default(now())
+
+  @@index([itemId, createdAt])
+}
+
+model LogAuditoria {
+  id         String   @id @default(cuid())
+  usuarioId  String
+  usuario    User     @relation(fields: [usuarioId], references: [id])
+  acao       String
+  entidade   String
+  entidadeId String
+  data       DateTime @default(now())
+
+  @@index([entidade, entidadeId])
+}
